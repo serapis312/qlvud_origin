@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>치지직 비평 엔진 V5.2: 70종 풀 데이터셋</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --cz-green: #00ffa3; }
+        .cz-text { color: var(--cz-green); }
+        .cz-bg { background-color: var(--cz-green); }
+        .cz-border { border-color: var(--cz-green); }
+        input[type=range] { @apply h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer; }
+        input[type=range]::-webkit-slider-thumb { @apply w-4 h-4 rounded-full appearance-none; background: #00ffa3; border: 1px solid #000; }
+        .tier-card:hover { border-color: var(--cz-green); transform: scale(1.05); }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #2d2d30; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-[#0b0b0d] text-slate-300 font-sans p-2 lg:p-8">
+    <div class="max-w-7xl mx-auto">
+        <header class="mb-6 border-b border-gray-800 pb-4 flex justify-between items-end">
+            <div>
+                <h1 class="text-2xl font-black text-white italic tracking-tighter uppercase">Critic <span class="cz-text">Engine</span> V5.2</h1>
+                <p class="text-[10px] font-mono text-gray-500 uppercase">Massive Database / No Overlap / 5-Axis</p>
+            </div>
+            <div class="text-[10px] cz-text font-bold animate-pulse">● DATABASE_FULL_LOADED: 70_SERIES</div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <div class="lg:col-span-1 space-y-5 bg-[#141416] p-5 rounded-xl border border-gray-800 h-fit sticky top-8">
+                <h3 class="text-xs font-bold cz-text tracking-widest uppercase mb-4">비평 가중치 설정</h3>
+                <div id="controls" class="space-y-5"></div>
+                <div class="pt-4 border-t border-gray-800">
+                    <canvas id="radarChart" class="max-h-[200px]"></canvas>
+                </div>
+            </div>
+
+            <div class="lg:col-span-3 space-y-4">
+                <div id="msg-box" class="bg-[#1e1e21] border-l-4 cz-border p-4 rounded-r-xl min-h-[70px] flex flex-col justify-center shadow-2xl">
+                    <h4 id="msg-title" class="text-[10px] font-bold cz-text mb-1 uppercase tracking-tighter italic">분석 리포트</h4>
+                    <p id="msg-text" class="text-xs italic leading-relaxed text-gray-400">리스트에서 작품을 선택하세요.</p>
+                </div>
+                <div id="tier-list" class="space-y-2 max-h-[800px] overflow-y-auto pr-2 custom-scroll"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const dataSet = [
+            // 유희왕 시리즈
+            { n: "유희왕 DM", s: 8.5, a: 7.0, c: 3.0, i: 9.5, m: 9.0, e: "🃏", msg: "카드 게임 애니메이션의 기틀을 닦은 전설적 데이터." },
+            { n: "유희왕 GX", s: 7.5, a: 7.2, c: 4.0, i: 8.0, m: 8.5, e: "🎓", msg: "학원물과 호러를 넘나드는 독특한 서사 궤적을 보유." },
+            { n: "유희왕 5D's", s: 9.5, a: 8.8, c: 1.5, i: 9.3, m: 9.7, e: "🏍️", msg: "질주하는 전개와 유토피아적 서사의 완성. 시리즈 중 가장 견고한 알고리즘." },
+            { n: "유희왕 ZEXAL", s: 8.0, a: 9.0, c: 3.5, i: 8.5, m: 8.8, e: "🌟", msg: "초반의 불안감을 화려한 연출과 후반 서사로 압살함." },
+            { n: "유희왕 ARC-V", s: 2.5, a: 7.5, c: 8.5, i: 7.0, m: 3.0, e: "🤡", msg: "초기 엔진은 우수했으나 종반부 연산 오류로 데이터 대폭발." },
+            { n: "유희왕 VRAINS", s: 7.2, a: 7.8, c: 4.0, i: 7.5, m: 7.0, e: "💻", msg: "사이버틱한 연출은 좋으나 서사의 가동률이 불안정함." },
+            // 체인소맨 & 주술회전
+            { n: "체인소 맨 1기", s: 7.5, a: 9.6, c: 3.0, i: 9.2, m: 8.5, e: "🪚", msg: "영화적 연출 미학의 극치. 실험적 데이터 시뮬레이션." },
+            { n: "체인소 맨 레제편", s: 9.4, a: 9.9, c: 1.2, i: 9.6, m: 9.8, e: "💣", msg: "폭발적인 로맨스와 상실의 미학. 체인소 맨 엔진의 가장 아름다운 임계점." },
+            { n: "주술회전 1기", s: 7.8, a: 9.4, c: 5.0, i: 7.0, m: 9.0, e: "👹", msg: "왕도적 구성을 압도적 작화력으로 커버하는 정석 모델." },
+            { n: "주술회전 회옥·옥절", s: 9.5, a: 9.9, c: 1.5, i: 9.0, m: 9.8, e: "🟦", msg: "연출 미학의 한계 돌파. 비극적 서사가 완벽하게 렌더링됨." },
+            // 요청 리스트 대거 추가
+            { n: "최애의 아이", s: 9.0, a: 9.7, c: 2.5, i: 9.6, m: 9.5, e: "🌟", msg: "아이돌물과 복수극의 기괴하고도 완벽한 데이터 융합." },
+            { n: "치토세 군은 라무네 병 속에", s: 8.2, a: 7.5, c: 3.5, i: 7.5, m: 8.0, e: "🥤", msg: "청춘의 이면을 날카롭게 포착한 섬세한 데이터셋." },
+            { n: "쓰르라미 울 적에 업/졸", s: 3.5, a: 7.5, c: 7.0, i: 6.0, m: 4.5, e: "🔪", msg: "전작의 위상을 깎아먹는 과도한 시뮬레이션의 오류." },
+            { n: "나만이 없는 거리", s: 9.7, a: 8.5, c: 1.0, i: 8.8, m: 9.8, e: "❄️", msg: "서사적 완결성의 교과서. 몰입도 파라미터가 최고치." },
+            { n: "리제로", s: 9.2, a: 8.8, c: 3.0, i: 9.1, m: 9.6, e: "🍎", msg: "루프물의 절망을 정밀하게 묘사한 가혹한 데이터." },
+            { n: "마법소녀를 동경해서", s: 6.5, a: 8.5, c: 4.0, i: 9.5, m: 9.2, e: "👠", msg: "장르의 경계를 위태롭게 넘나드는 파격적인 혁신 데이터." },
+            { n: "일찍이 마법소녀와 악은 적대하고 있었다", s: 7.8, a: 8.2, c: 3.0, i: 8.0, m: 8.5, e: "🧸", msg: "짧지만 강렬한 미학. 미완의 아름다움을 간직한 로그." },
+            { n: "길모퉁이 마족", s: 8.0, a: 7.8, c: 2.5, i: 8.5, m: 8.8, e: "😈", msg: "일상물 속 치밀한 복선 배치. 가벼움 속에 숨겨진 견고함." },
+            { n: "유우키 유우나는 용사다", s: 8.5, a: 8.5, c: 3.0, i: 8.2, m: 9.0, e: "🌸", msg: "용사 시스템의 비극적 이면을 정밀하게 타격함." },
+            { n: "마법소녀 사이트", s: 4.5, a: 6.5, c: 7.5, i: 6.0, m: 5.5, e: "💻", msg: "불쾌함의 미학을 시도했으나 시스템 과부하 발생." },
+            { n: "데스노트", s: 9.8, a: 9.2, c: 1.0, i: 9.9, m: 9.9, e: "📓", msg: "두뇌 싸움의 알고리즘을 예술로 승화시킨 전설적 지표." },
+            { n: "나의 히어로 아카데미아", s: 8.2, a: 9.0, c: 5.5, i: 6.0, m: 8.8, e: "🦸", msg: "왕도적 성장물의 에너지를 극한까지 끌어올린 지표." },
+            { n: "소드 아트 온라인", s: 7.5, a: 9.2, c: 6.5, i: 9.0, m: 9.3, e: "⚔️", msg: "장르적 파급력은 거대하나 서사적 편의주의 데이터 존재." },
+            { n: "암살교실", s: 9.3, a: 8.5, c: 3.0, i: 9.0, m: 9.4, e: "🐙", msg: "황당한 설정을 완벽한 감동으로 치환한 비평적 승리." },
+            { n: "원펀맨", s: 7.0, a: 9.9, c: 3.0, i: 9.4, m: 9.5, e: "👊", msg: "작화적 엔트로피의 정점. 단순함을 미학으로 압도함." },
+            { n: "명탐정 코난", s: 7.5, a: 7.2, c: 5.5, i: 6.5, m: 8.5, e: "⚽", msg: "방대한 에피소드 데이터. 가끔 터지는 극장판 로그가 강력함." },
+            { n: "모브사이코 100", s: 9.6, a: 9.8, c: 1.5, i: 9.8, m: 9.7, e: "🧠", msg: "작화의 유동성과 서사의 깊이가 완벽한 시너지를 냄." },
+            { n: "일곱 개의 대죄", s: 6.5, a: 7.0, c: 6.0, i: 6.0, m: 7.5, e: "🐉", msg: "초기 출력은 좋았으나 후기 렌더링 퀄리티 급락." },
+            { n: "갓슈벨", s: 9.4, a: 7.5, c: 2.5, i: 8.5, m: 9.5, e: "⚡", msg: "성장과 유대의 공식을 가장 뜨겁게 연산한 고전." },
+            { n: "노 게임 노 라이프", s: 8.2, a: 9.7, c: 3.0, i: 9.2, m: 9.3, e: "👾", msg: "화려한 색채 대비와 지능적 서사의 성공적 결합." },
+            { n: "종말의 세라프", s: 6.0, a: 8.2, c: 6.5, i: 6.0, m: 7.0, e: "🧛", msg: "비주얼적 요소는 합격점이나 서사 최적화가 미흡함." },
+            { n: "소년탐정 김전일", s: 9.0, a: 6.5, c: 2.0, i: 8.5, m: 9.2, e: "🔍", msg: "추리물의 정석. 트릭의 정교함이 데이터의 핵심." },
+            { n: "유유백서", s: 9.2, a: 8.5, c: 2.5, i: 9.0, m: 9.4, e: "👻", msg: "배틀물 전개의 교과서. 토가시표 서사의 기점." },
+            { n: "헌터헌터", s: 9.9, a: 9.4, c: 1.0, i: 9.9, m: 9.8, e: "🏹", msg: "능력치 배틀물 서사의 궁극적 도달점. 혁신성 정점." },
+            { n: "쿠로코의 농구", s: 7.5, a: 9.0, c: 5.0, i: 8.0, m: 9.2, e: "⛹️", msg: "스포츠에 판타지를 가미한 고출력 엔터테인먼트." },
+            { n: "슬램덩크", s: 9.9, a: 9.2, c: 1.0, i: 8.5, m: 9.9, e: "🏀", msg: "스포츠 서사의 영원한 마스터피스. 데이터 열화 없음." },
+            { n: "드래곤볼", s: 8.5, a: 8.0, c: 3.0, i: 9.9, m: 9.7, e: "🐉", msg: "현대 소년 만화 엔진의 프로토타입이자 완성형." },
+            { n: "샤를로트", s: 6.0, a: 8.5, c: 6.5, i: 7.0, m: 7.0, e: "☄️", msg: "급격한 가속도로 인한 종반부 서사 탈선 주의." },
+            { n: "신이 되는 날", s: 1.5, a: 7.0, c: 9.5, i: 3.0, m: 2.0, e: "🎹", msg: "마에다 준 엔진의 과부하로 인한 서사적 재앙." },
+            { n: "클라나드", s: 9.8, a: 7.5, c: 2.0, i: 8.5, m: 9.9, e: "🍂", msg: "감정적 데이터 출력이 너무 강력해 시스템 마비 주의." },
+            { n: "도쿄 구울", s: 8.0, a: 8.5, c: 4.5, i: 8.5, m: 8.2, e: "☕", msg: "초기 데이터는 매혹적이나 시즌 최적화에 실패." },
+            { n: "내 최애는 악역 영애", s: 7.8, a: 7.5, c: 4.0, i: 8.2, m: 8.5, e: "👸", msg: "악역 영애물의 문법을 영리하게 활용한 데이터." },
+            { n: "경계의 저편", s: 8.0, a: 9.8, c: 4.0, i: 8.0, m: 8.5, e: "👓", msg: "교토 애니메이션 특유의 극상 렌더링 미학." },
+            { n: "빙과", s: 8.5, a: 9.8, c: 2.0, i: 8.5, m: 9.0, e: "🍦", msg: "일상의 사소함을 경이로운 미학으로 렌더링한 데이터." },
+            { n: "방패 용사 성공담", s: 7.0, a: 8.2, c: 6.0, i: 6.5, m: 8.0, e: "🛡️", msg: "초반 억까 서사로 몰입도를 끌어올린 데이터셋." },
+            { n: "테니스의 왕자", s: 6.5, a: 8.0, c: 7.0, i: 9.2, m: 8.8, e: "🎾", msg: "스포츠의 물리 법칙을 초월한 독창적 로그." },
+            { n: "흑집사", s: 8.2, a: 8.8, c: 4.0, i: 7.5, m: 8.8, e: "☕", msg: "고딕 미학과 미스터리의 안정적인 연산 결과." },
+            { n: "신의 탑", s: 7.8, a: 8.0, c: 4.5, i: 8.5, m: 8.5, e: "🗼", msg: "방대한 세계관의 서막. 연출적 실험이 돋보임." },
+            { n: "클레이모어", s: 8.8, a: 8.2, c: 3.0, i: 8.0, m: 9.0, e: "⚔️", msg: "다크 판타지 특유의 서늘한 서사가 인상적." },
+            { n: "고스트 바둑왕", s: 9.7, a: 8.8, c: 1.5, i: 9.0, m: 9.8, e: "⚪", msg: "정적인 소재를 동적인 서사로 푼 기적의 알고리즘." },
+            { n: "파티피플 공명", s: 8.5, a: 9.0, c: 3.0, i: 9.5, m: 9.3, e: "🪩", msg: "삼국지와 클럽 음악의 기상천외하고 성공적인 융합." },
+            { n: "메이드 인 어비스", s: 9.7, a: 9.8, c: 1.5, i: 9.9, m: 9.7, e: "🕳️", msg: "동화적 외피 속 잔혹한 모험. 독창성 파라미터 압도적." },
+            { n: "86 에이티식스", s: 9.6, a: 9.5, c: 2.0, i: 9.0, m: 9.6, e: "🕷️", msg: "전쟁의 비극과 연출적 상징성이 완벽하게 교차됨." },
+            { n: "아트리", s: 8.0, a: 8.5, c: 3.5, i: 7.5, m: 8.8, e: "🤖", msg: "감정형 안드로이드 서사의 정석적인 렌더링." },
+            { n: "교향시편 유레카 세븐", s: 9.4, a: 9.6, c: 2.0, i: 9.5, m: 9.2, e: "🏄", msg: "청춘과 메카닉, 음악이 어우러진 비평적 마스터피스." },
+            { n: "낙원추방", s: 8.5, a: 9.3, c: 3.0, i: 9.0, m: 8.5, e: "🚀", msg: "3D 셀 애니메이션 기술력의 정점과 철학적 서사." },
+            { n: "은혼", s: 8.8, a: 8.0, c: 5.0, i: 9.7, m: 9.2, e: "🍡", msg: "개그와 진지함을 오가는 비정형 데이터의 최강자." },
+            { n: "새벽의 연화", s: 9.2, a: 8.5, c: 3.0, i: 8.0, m: 9.3, e: "🏹", msg: "대하 드라마적 서사와 매력적인 캐릭터 로그." },
+            { n: "이누야샤", s: 8.8, a: 8.2, c: 4.0, i: 7.5, m: 9.4, e: "🐕", msg: "모험과 로맨스의 황금비. 견고한 고전 데이터." },
+            { n: "반요 야샤히메", s: 5.5, a: 7.5, c: 6.5, i: 5.0, m: 6.5, e: "🐾", msg: "전작의 위광에 기댄 불안정한 최적화 로그." },
+            { n: "노라가미", s: 8.5, a: 9.0, c: 3.5, i: 8.2, m: 9.0, e: "⚔️", msg: "세련된 연출과 깔끔한 서사 배치가 돋보임." },
+            { n: "바람의 검심", s: 9.2, a: 8.5, c: 2.0, i: 8.0, m: 9.3, e: "🗡️", msg: "시대극 액션의 정점. 추억편은 측정 불가의 명작." },
+            { n: "갑철성의 카바네리", s: 5.0, a: 9.7, c: 6.5, i: 6.5, m: 7.5, e: "🚂", msg: "비주얼 미학은 혁신적이나 서사 동력이 중반 소진." },
+            { n: "길티 크라운", s: 4.5, a: 9.8, c: 7.0, i: 7.5, m: 8.0, e: "👑", msg: "음악과 영상미는 신의 영역, 서사는 오류 발생." },
+            { n: "십이국기", s: 9.8, a: 7.5, c: 1.5, i: 9.5, m: 9.4, e: "📜", msg: "이세계 판타지 서사 구축의 압도적인 깊이." },
+            { n: "전국요호", s: 8.8, a: 8.0, c: 3.0, i: 8.5, m: 8.8, e: "🦊", msg: "작가의 철학이 듬뿍 담긴 견고한 동양 판타지." },
+            { n: "오늘부터 신령님", s: 8.5, a: 8.2, c: 3.5, i: 7.5, m: 9.3, e: "🦊", msg: "순정 판타지의 모범 사례. 몰입도 데이터 우수." }
+        ];
+
+        const ps = [
+            {id:'w_s', l:'서사 완성도', v:0.4},
+            {id:'w_a', l:'연출/미학', v:0.3},
+            {id:'w_c', l:'클리셰(감점)', v:0.2},
+            {id:'w_i', l:'독창성/혁신', v:0.5},
+            {id:'w_m', l:'몰입도/재미', v:0.4}
+        ];
+
+        let chart;
+        const ctx = document.getElementById('radarChart').getContext('2d');
+
+        function init() {
+            const ctrl = document.getElementById('controls');
+            ps.forEach(p => {
+                ctrl.innerHTML += `<div>
+                    <label class="flex justify-between text-[11px] font-bold mb-1 text-gray-400">
+                        <span>${p.l}</span>
+                        <span id="v_${p.id}" class="cz-text">${Math.round(p.v*100)}%</span>
+                    </label>
+                    <input type="range" id="${p.id}" min="0" max="1" step="0.01" value="${p.v}" oninput="calc()">
+                </div>`;
+            });
+            calc();
+        }
+
+        function calc() {
+            const w = {
+                s: +document.getElementById('w_s').value,
+                a: +document.getElementById('w_a').value,
+                c: +document.getElementById('w_c').value,
+                i: +document.getElementById('w_i').value,
+                m: +document.getElementById('w_m').value
+            };
+            
+            ps.forEach(p => {
+                const val = w[p.id.split('_')[1]];
+                document.getElementById('v_'+p.id).innerText = Math.round(val*100) + '%';
+            });
+
+            const norm = Math.sqrt(w.s**2 + w.a**2 + w.c**2 + w.i**2 + w.m**2) || 1;
+            
+            const scored = dataSet.map(d => {
+                let f = (d.s*w.s + d.a*w.a - d.c*w.c + d.i*w.i + d.m*w.m) / norm;
+                if (d.i > 9.5) f *= 1.15; 
+                return { ...d, f: f };
+            }).sort((a, b) => b.f - a.f);
+
+            render(scored);
+        }
+
+        function render(data) {
+            const container = document.getElementById('tier-list');
+            container.innerHTML = '';
+            const trs = [
+                {id:'S', c:'bg-[#ff3333]', r:10.5},
+                {id:'A', c:'bg-[#ff8833]', r:8.5},
+                {id:'B', c:'bg-[#ffcc33]', r:6.5},
+                {id:'C', c:'bg-[#33cc33]', r:-Infinity}
+            ];
+            
+            trs.forEach(t => {
+                const items = data.filter(d => d.f >= t.r);
+                data = data.filter(d => d.f < t.r);
+                container.innerHTML += `
+                    <div class="flex bg-[#141416] rounded-xl overflow-hidden border border-gray-800 min-h-[80px]">
+                        <div class="${t.c} w-12 flex items-center justify-center font-black text-black text-xl italic shadow-inner">${t.id}</div>
+                        <div class="flex-1 p-3 flex flex-wrap gap-2 items-center">
+                            ${items.map(i => `
+                                <div onclick="sel('${i.n}')" class="tier-card bg-gray-800 px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border border-transparent transition-all flex items-center gap-2">
+                                    <span class="text-base">${i.e}</span>
+                                    <span>${i.n}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>`;
+            });
+        }
+
+        function sel(name) {
+            const i = dataSet.find(d => d.n === name);
+            document.getElementById('msg-title').innerText = `분석 리포트: ${i.n}`;
+            document.getElementById('msg-text').innerText = `"${i.msg}"`;
+            
+            if (chart) chart.destroy();
+            chart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['서사', '연출', '반복성(역)', '독창성', '몰입도'],
+                    datasets: [{
+                        data: [i.s, i.a, 10-i.c, i.i, i.m],
+                        backgroundColor: 'rgba(0, 255, 163, 0.1)',
+                        borderColor: '#00ffa3',
+                        borderWidth: 2,
+                        pointRadius: 3,
+                        pointBackgroundColor: '#fff'
+                    }]
+                },
+                options: {
+                    scales: {
+                        r: {
+                            min: 0, max: 10,
+                            grid: { color: '#2d2d30' },
+                            angleLines: { color: '#2d2d30' },
+                            ticks: { display: false },
+                            pointLabels: { color: '#888', font: { size: 10, weight: 'bold' } }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        init();
+        sel('진격의 거인');
+    </script>
+</body>
+</html>
